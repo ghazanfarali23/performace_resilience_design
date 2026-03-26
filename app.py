@@ -52,6 +52,24 @@ section[data-testid="stSidebar"] > div:first-child {
   border-right: 1px solid #a6c2d7;
 }
 
+/* Keep filters static while the main page scrolls */
+@media (min-width: 769px) {
+  section[data-testid="stSidebar"] {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  section[data-testid="stSidebar"] > div:first-child {
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  [data-testid="stMain"] {
+    overflow-y: auto;
+  }
+}
+
 section[data-testid="stSidebar"] .stMarkdown,
 section[data-testid="stSidebar"] p,
 section[data-testid="stSidebar"] span,
