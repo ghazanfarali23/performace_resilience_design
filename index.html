@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel 6 | Performance &amp; Resilience Design</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Bootstrap 5 -->
+  <link  href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+
+  <style>
+    :root {
+      --primary: #302b63;
+      --accent:  #2196F3;
+      --purple:  #9C27B0;
+      --green:   #28a745;
+      --amber:   #ffc107;
+      --red:     #EF5350;
+    }
+
+    body { background: #f4f6f9; font-family: "Segoe UI", sans-serif; }
+
+    /* ── Header ── */
+    .panel-header {
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: #fff;
+      padding: 2rem 2.5rem;
+      border-radius: 16px;
+      margin-bottom: 1.5rem;
+    }
+    .panel-header h1 { font-size: 1.9rem; margin-bottom: 0.25rem; }
+    .panel-header p  { opacity: .80; margin: 0; font-size: 1rem; }
+
+    /* ── Metric cards ── */
+    .metric-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      text-align: center;
+    }
+    .metric-card .label  { font-size: .78rem; color: #6c757d; text-transform: uppercase; letter-spacing: .05em; }
+    .metric-card .value  { font-size: 1.65rem; font-weight: 700; color: #1a1a2e; margin: .15rem 0; }
+    .metric-card .delta  { font-size: .82rem; color: #28a745; }
+    .metric-card .delta.warn { color: #e67e22; }
+    .metric-card .delta.bad  { color: #EF5350; }
+
+    /* ── Cards ── */
+    .card { border: none; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.07); }
+    .card-header-custom {
+      background: #fff;
+      border-bottom: 2px solid #f0f0f0;
+      padding: .85rem 1.25rem;
+      font-weight: 600;
+      font-size: 1rem;
+      border-radius: 14px 14px 0 0 !important;
+    }
+
+    /* ── Sidebar controls ── */
+    .control-panel { background: #fff; border-radius: 14px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,.07); }
+    .control-panel label { font-weight: 600; font-size: .9rem; color: #333; }
+    input[type=range] { width: 100%; accent-color: var(--primary); }
+    .level-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 20px;
+      padding: 2px 14px;
+      font-size: .85rem;
+      font-weight: 600;
+    }
+
+    /* ── Table ── */
+    table { font-size: .85rem; }
+    .optimal-row    { background: #d4edda !important; font-weight: 600; }
+    .selected-row   { background: #fff3cd !important; }
+    .th-custom      { background: #f0f0f0; color: #333; font-weight: 600; }
+
+    /* ── Analysis box ── */
+    .analysis-box {
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      font-size: .9rem;
+      line-height: 1.6;
+    }
+    .analysis-box.optimal  { background: #d4edda; border-left: 5px solid #28a745; }
+    .analysis-box.below    { background: #fff3cd; border-left: 5px solid #ffc107; }
+    .analysis-box.above    { background: #cce5ff; border-left: 5px solid #004085; }
+
+    /* ── Insight cards ── */
+    .insight-card {
+      border-radius: 12px;
+      padding: 1.1rem 1.3rem;
+      font-size: .88rem;
+      line-height: 1.65;
+    }
+    .insight-card.blue   { background: #cce5ff; border-left: 5px solid #004085; }
+    .insight-card.green  { background: #d4edda; border-left: 5px solid #155724; }
+    .insight-card.yellow { background: #fff3cd; border-left: 5px solid #856404; }
+    .insight-card strong { display: block; font-size: .95rem; margin-bottom: .35rem; }
+
+    /* ── Toggle ── */
+    .region-toggle label {
+      cursor: pointer;
+      border: 2px solid #dee2e6;
+      border-radius: 8px;
+      padding: .5rem 1rem;
+      font-size: .88rem;
+      transition: all .2s;
+    }
+    .region-toggle input:checked + label {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    footer { font-size: .78rem; color: #999; padding: 1rem 0; }
+  </style>
+</head>
+<body>
+<div class="container-fluid py-4 px-4">
+
+  <!-- ── Header ─────────────────────────────────────────── -->
+  <div class="panel-header">
+    <h1>⚡ Performance &amp; Resilience Design</h1>
+    <p>Panel 6 &nbsp;|&nbsp; MedData AWS Migration Capstone &nbsp;|&nbsp;
+       Uptime vs. Cost Trade-Off Simulator &nbsp;|&nbsp; Week 10</p>
+  </div>
+
+  <div class="row g-4">
+
+    <!-- ── Left column: controls ─────────────────────────── -->
+    <div class="col-12 col-lg-3">
+      <div class="control-panel">
+        <p class="fw-bold mb-3" style="font-size:.95rem;">⚡ Panel 6 Controls</p>
+
+        <!-- Region toggle -->
+        <label class="mb-2 d-block">🌍 Deployment Mode</label>
+        <div class="region-toggle d-flex gap-2 mb-3">
+          <div>
+            <input type="radio" name="region" id="single" value="Single Region" class="d-none" checked>
+            <label for="single">Single Region</label>
+          </div>
+          <div>
+            <input type="radio" name="region" id="multi" value="Multi-Region" class="d-none">
+            <label for="multi">Multi-Region</label>
+          </div>
+        </div>
+
+        <hr/>
+
+        <!-- Redundancy slider -->
+        <label class="mb-1 d-block">🔁 Redundancy Level:
+          <span class="level-badge ms-1" id="levelBadge">Level 4</span>
+        </label>
+        <input type="range" id="redundancySlider" min="1" max="5" value="4" class="mb-1" />
+        <div class="d-flex justify-content-between" style="font-size:.75rem; color:#888;">
+          <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+        </div>
+
+        <hr/>
+
+        <div id="sidebarSummary" class="mt-2" style="font-size:.88rem; line-height:1.7;"></div>
+
+        <hr/>
+        <p class="text-muted" style="font-size:.78rem; margin:0;">
+          📌 MedData AWS Migration Capstone<br>
+          Panel 6 | Week 10<br>
+          Ghazanfar Ali
+        </p>
+      </div>
+    </div>
+
+    <!-- ── Right column: dashboard ──────────────────────── -->
+    <div class="col-12 col-lg-9">
+
+      <!-- Metric cards -->
+      <div class="row g-3 mb-4" id="metricsRow">
+        <div class="col-6 col-md-3"><div class="metric-card" id="metricLevel"></div></div>
+        <div class="col-6 col-md-3"><div class="metric-card" id="metricUptime"></div></div>
+        <div class="col-6 col-md-3"><div class="metric-card" id="metricCost"></div></div>
+        <div class="col-6 col-md-3"><div class="metric-card" id="metricDowntime"></div></div>
+      </div>
+
+      <div class="row g-4">
+
+        <!-- Chart -->
+        <div class="col-12 col-xl-7">
+          <div class="card">
+            <div class="card-header-custom">📊 Uptime vs. Monthly Cost Curve</div>
+            <div class="card-body" style="padding:1rem;">
+              <canvas id="mainChart" height="300"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table + analysis -->
+        <div class="col-12 col-xl-5">
+          <div class="card mb-3">
+            <div class="card-header-custom">📋 Configuration Details</div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm mb-0" id="configTable">
+                  <thead>
+                    <tr>
+                      <th class="th-custom ps-3">Level</th>
+                      <th class="th-custom">Uptime</th>
+                      <th class="th-custom">Cost/mo</th>
+                      <th class="th-custom">Downtime/yr</th>
+                    </tr>
+                  </thead>
+                  <tbody id="configTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div id="analysisBox" class="analysis-box"></div>
+        </div>
+
+      </div><!-- /row -->
+
+      <!-- Marginal efficiency chart -->
+      <div class="card mt-4">
+        <div class="card-header-custom">📉 Marginal Cost vs. Marginal Uptime Gain per Level</div>
+        <div class="card-body">
+          <canvas id="marginalChart" height="140"></canvas>
+        </div>
+      </div>
+
+      <!-- Insights -->
+      <div class="row g-3 mt-1">
+        <div class="col-12 col-md-4">
+          <div class="insight-card blue">
+            <strong>📈 Non-Linear Cost Curve</strong>
+            Each redundancy level costs exponentially more while delivering diminishing uptime
+            gains. Levels 1→3 yield the steepest improvements per dollar. Beyond Level 4, ROI
+            drops sharply.
+          </div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="insight-card green">
+            <strong>⭐ Optimal Redundancy = Level 4</strong>
+            Multi-AZ + Auto-Scaling achieves <strong>99.95% uptime</strong> — meeting MedData's
+            SLA — at <strong>$23,000/mo</strong>. Maximum reliability per dollar invested.
+          </div>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="insight-card yellow">
+            <strong>🌍 Multi-Region Premium</strong>
+            Multi-Region adds global resilience (up to 99.999%) but costs <strong>1.8–2.0×
+            more</strong>. Recommended for patient-portal workloads; not required for internal
+            ERP analytics.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /main row -->
+
+  <footer class="mt-4 text-center">
+    📌 <strong>Panel 6 | Performance &amp; Resilience Design</strong> — Cloud Management
+    Capstone | Ghazanfar Ali | Week 10 | MedData AWS Migration Project
+  </footer>
+
+</div><!-- /container -->
+
+<script>
+// ── Data ─────────────────────────────────────────────────────────────────────
+const CONFIGS = {
+  "Single Region": {
+    descriptions: [
+      "Single Instance — No Failover",
+      "Active-Passive Failover, Single AZ",
+      "Active-Active, Single AZ",
+      "Multi-AZ + Auto-Scaling  ⭐ Optimal",
+      "Multi-AZ + Cross-Region Replication",
+    ],
+    uptime: [99.0, 99.5, 99.9, 99.95, 99.99],
+    cost:   [5000, 9000, 15000, 23000, 42000],
+    color:  "#2196F3",
+  },
+  "Multi-Region": {
+    descriptions: [
+      "Single Region HA Cluster",
+      "2 Regions — Active-Passive",
+      "2 Regions — Active-Active",
+      "3 Regions — Full Mesh  ⭐ Optimal",
+      "Global Edge + CDN Tier",
+    ],
+    uptime: [99.5, 99.9, 99.95, 99.99, 99.999],
+    cost:   [10000, 18000, 28000, 45000, 80000],
+    color:  "#9C27B0",
+  },
+};
+
+const LEVEL_NAMES = ["Level 1", "Level 2", "Level 3", "Level 4", "Level 5"];
+
+function annualDowntime(uptime) { return (1 - uptime / 100) * 8760; }
+function fmtDowntime(h) { return h >= 1 ? `${h.toFixed(2)} hrs` : `${(h*60).toFixed(1)} min`; }
+function fmtCost(c)     { return "$" + c.toLocaleString(); }
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let regionMode     = "Single Region";
+let redundancyIdx  = 3; // Level 4 = index 3
+
+// ── Chart instances ───────────────────────────────────────────────────────────
+let mainChart     = null;
+let marginalChart = null;
+
+// ── Render ─────────────────────────────────────────────────────────────────────
+function render() {
+  const cfg     = CONFIGS[regionMode];
+  const refMode = regionMode === "Single Region" ? "Multi-Region" : "Single Region";
+  const refCfg  = CONFIGS[refMode];
+  const idx     = redundancyIdx;
+  const selUptime = cfg.uptime[idx];
+  const selCost   = cfg.cost[idx];
+  const selDt     = annualDowntime(selUptime);
+  const slaOk     = selUptime >= 99.9;
+
+  // ── Badge & sidebar ──────────────────────────────────────────────────────
+  document.getElementById("levelBadge").textContent = `Level ${idx + 1}`;
+  document.getElementById("sidebarSummary").innerHTML = `
+    <strong>Current Selection</strong><br>
+    🔹 ${cfg.descriptions[idx]}<br>
+    📈 Uptime: <strong>${selUptime}%</strong><br>
+    💰 Cost: <strong>${fmtCost(selCost)}/mo</strong><br>
+    ⏱ Downtime: <strong>${fmtDowntime(selDt)} / yr</strong>`;
+
+  // ── Metrics ──────────────────────────────────────────────────────────────
+  const deltaUptime = (selUptime - cfg.uptime[0]).toFixed(2);
+  const deltaCost   = (selCost   - cfg.cost[0]).toLocaleString();
+  document.getElementById("metricLevel").innerHTML = `
+    <div class="label">🔁 Redundancy Level</div>
+    <div class="value">Level ${idx + 1}</div>
+    <div class="delta">${regionMode}</div>`;
+  document.getElementById("metricUptime").innerHTML = `
+    <div class="label">📈 Uptime SLA</div>
+    <div class="value">${selUptime}%</div>
+    <div class="delta">+${deltaUptime}% vs Level 1</div>`;
+  document.getElementById("metricCost").innerHTML = `
+    <div class="label">💰 Monthly Cost</div>
+    <div class="value">${fmtCost(selCost)}</div>
+    <div class="delta">+$${deltaCost} vs Level 1</div>`;
+  const dtClass = slaOk ? "" : "bad";
+  document.getElementById("metricDowntime").innerHTML = `
+    <div class="label">⏱ Annual Downtime</div>
+    <div class="value" style="font-size:1.35rem;">${fmtDowntime(selDt)}</div>
+    <div class="delta ${dtClass}">${slaOk ? "✅ SLA Met" : "⚠️ Below 99.9%"}</div>`;
+
+  // ── Main chart ─────────────────────────────────────────────────────────────
+  const slaLine = { type: "line", yMin: 99.9, yMax: 99.9,
+    borderColor: "#4CAF50", borderWidth: 2, borderDash: [6,4],
+    label: { content: "99.9% SLA Target", enabled: true,
+             position: "end", color: "#4CAF50", font: { size: 11 } } };
+
+  // Build point styles for the main dataset
+  const pointBgColors = cfg.uptime.map((_, i) => i === 3 ? "#4CAF50" : cfg.color);
+  const pointSizes    = cfg.uptime.map((_, i) => i === 3 ? 14 : 10);
+  const pointStyles   = cfg.uptime.map((_, i) => i === 3 ? "star" : "circle");
+
+  if (mainChart) mainChart.destroy();
+  mainChart = new Chart(document.getElementById("mainChart"), {
+    type: "line",
+    data: {
+      datasets: [
+        {
+          label: `${refMode} (reference)`,
+          data: refCfg.cost.map((c, i) => ({ x: c, y: refCfg.uptime[i] })),
+          borderColor: "#cccccc",
+          backgroundColor: "#cccccc",
+          borderDash: [5, 5],
+          borderWidth: 2,
+          pointRadius: 6,
+          tension: 0.4,
+          pointHoverRadius: 8,
+        },
+        {
+          label: regionMode,
+          data: cfg.cost.map((c, i) => ({ x: c, y: cfg.uptime[i] })),
+          borderColor: cfg.color,
+          backgroundColor: cfg.color,
+          borderWidth: 3,
+          pointRadius: pointSizes,
+          pointStyle: pointStyles,
+          pointBackgroundColor: pointBgColors,
+          tension: 0.4,
+          pointHoverRadius: 12,
+        },
+        {
+          // Selected point highlight (only when not Level 4)
+          label: idx !== 3 ? `▶ Level ${idx+1} (Selected)` : null,
+          data: idx !== 3 ? [{ x: selCost, y: selUptime }] : [],
+          borderColor: "#FF5722",
+          backgroundColor: "#FF5722",
+          pointStyle: "star",
+          pointRadius: 16,
+          showLine: false,
+          pointHoverRadius: 18,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: { type: "linear", title: { display: true, text: "Monthly Cost (USD)" },
+             ticks: { callback: v => "$" + v.toLocaleString() },
+             grid: { color: "#f0f0f0" } },
+        y: { min: 98.85, max: 100.06,
+             title: { display: true, text: "Uptime (%)" },
+             grid: { color: "#f0f0f0" } },
+      },
+      plugins: {
+        legend: { position: "top" },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const pt = ctx.raw;
+              return ` Cost: $${pt.x.toLocaleString()}/mo | Uptime: ${pt.y}%`;
+            },
+          },
+        },
+        annotation: {
+          annotations: { slaLine },
+        },
+      },
+    },
+    plugins: [
+      // Inline plugin to draw the SLA annotation (no extra plugin needed)
+      {
+        id: "slaAnnotation",
+        afterDraw(chart) {
+          const ctx2  = chart.ctx;
+          const yAxis = chart.scales.y;
+          const xAxis = chart.scales.x;
+          const y     = yAxis.getPixelForValue(99.9);
+          ctx2.save();
+          ctx2.setLineDash([6, 4]);
+          ctx2.strokeStyle = "#4CAF50";
+          ctx2.lineWidth   = 2;
+          ctx2.beginPath();
+          ctx2.moveTo(xAxis.left, y);
+          ctx2.lineTo(xAxis.right, y);
+          ctx2.stroke();
+          ctx2.setLineDash([]);
+          ctx2.fillStyle    = "#4CAF50";
+          ctx2.font         = "11px Segoe UI";
+          ctx2.textAlign    = "right";
+          ctx2.fillText("99.9% SLA Target", xAxis.right - 4, y - 5);
+          ctx2.restore();
+        },
+      },
+    ],
+  });
+
+  // ── Table ──────────────────────────────────────────────────────────────────
+  const tbody = document.getElementById("configTableBody");
+  tbody.innerHTML = "";
+  LEVEL_NAMES.forEach((name, i) => {
+    const tr = document.createElement("tr");
+    const isOptimal  = i === 3;
+    const isSelected = i === idx && !isOptimal;
+    if (isOptimal)  tr.classList.add("optimal-row");
+    if (isSelected) tr.classList.add("selected-row");
+    tr.innerHTML = `
+      <td class="ps-3 fw-${isOptimal?"bold":"normal"}">${name}</td>
+      <td>${cfg.uptime[i]}%</td>
+      <td>${fmtCost(cfg.cost[i])}</td>
+      <td>${fmtDowntime(annualDowntime(cfg.uptime[i]))}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // ── Analysis box ───────────────────────────────────────────────────────────
+  const box = document.getElementById("analysisBox");
+  if (idx === 3) {
+    box.className = "analysis-box optimal";
+    box.innerHTML = `<strong>✅ Optimal Configuration</strong>
+      Level 4 delivers the best cost-reliability ratio for MedData:<br>
+      • <strong>${selUptime}% uptime</strong> — exceeds the 99.9% SLA target<br>
+      • <strong>${fmtCost(selCost)}/mo</strong> — right-sized AWS spend<br>
+      • Upgrading to Level 5 costs <strong>+${fmtCost(cfg.cost[4]-selCost)}/mo</strong>
+        for only <strong>+${(cfg.uptime[4]-selUptime).toFixed(3)}%</strong> additional uptime`;
+  } else if (idx < 3) {
+    box.className = "analysis-box below";
+    const slaWarn = !slaOk ? "This configuration does NOT meet the 99.9% SLA target." : "SLA met, but resilience margins are thin.";
+    box.innerHTML = `<strong>⚠️ Below Optimal — ${slaOk ? "Acceptable" : "SLA Risk"}</strong>
+      ${slaWarn}<br><br>
+      • Upgrade to Level 4: <strong>+${fmtCost(cfg.cost[3]-selCost)}/mo</strong><br>
+      • Uptime gain: <strong>+${(cfg.uptime[3]-selUptime).toFixed(2)}%</strong><br>
+      • Downtime saved: <strong>${fmtDowntime(selDt - annualDowntime(cfg.uptime[3]))} / yr</strong>`;
+  } else {
+    box.className = "analysis-box above";
+    box.innerHTML = `<strong>ℹ️ Above Optimal — Diminishing Returns</strong>
+      Level 5 provides marginal improvement over Level 4:<br>
+      • Additional uptime: <strong>+${(selUptime - cfg.uptime[3]).toFixed(3)}%</strong><br>
+      • Additional cost: <strong>+${fmtCost(selCost - cfg.cost[3])}/mo</strong><br><br>
+      Justified only for MedData's highest-criticality patient-data workloads.`;
+  }
+
+  // ── Marginal chart ─────────────────────────────────────────────────────────
+  const margCosts  = [0, ...cfg.cost.slice(1).map((c,i) => (c - cfg.cost[i]) / 1000)];
+  const margUptimes= [0, ...cfg.uptime.slice(1).map((u,i) => u - cfg.uptime[i])];
+
+  if (marginalChart) marginalChart.destroy();
+  marginalChart = new Chart(document.getElementById("marginalChart"), {
+    type: "bar",
+    data: {
+      labels: LEVEL_NAMES,
+      datasets: [
+        {
+          label: "Marginal Cost ($K/mo)",
+          data: margCosts,
+          backgroundColor: "#EF5350cc",
+          yAxisID: "y",
+        },
+        {
+          label: "Marginal Uptime Gain (%)",
+          data: margUptimes,
+          type: "line",
+          borderColor: "#42A5F5",
+          backgroundColor: "transparent",
+          borderWidth: 3,
+          pointRadius: 6,
+          pointBackgroundColor: "#42A5F5",
+          tension: 0.3,
+          yAxisID: "y2",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y:  { title: { display: true, text: "Marginal Cost ($K/mo)" },
+              grid: { color: "#f0f0f0" } },
+        y2: { position: "right", title: { display: true, text: "Marginal Uptime Gain (%)" },
+              grid: { drawOnChartArea: false } },
+      },
+      plugins: { legend: { position: "top" } },
+    },
+  });
+}
+
+// ── Event listeners ─────────────────────────────────────────────────────────
+document.getElementById("redundancySlider").addEventListener("input", function () {
+  redundancyIdx = parseInt(this.value) - 1;
+  render();
+});
+
+document.querySelectorAll("input[name='region']").forEach(radio => {
+  radio.addEventListener("change", function () {
+    regionMode = this.value;
+    render();
+  });
+});
+
+// ── Initial render ────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
